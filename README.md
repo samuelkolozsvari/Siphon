@@ -1,6 +1,6 @@
 # Siphon
 
-[![CI](https://github.com/samuelkolozsvari/YT-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/samuelkolozsvari/YT-downloader/actions/workflows/ci.yml)
+[![CI](https://github.com/samuelkolozsvari/Siphon/actions/workflows/ci.yml/badge.svg)](https://github.com/samuelkolozsvari/Siphon/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Siphon is a native macOS app, written in Rust, for downloading videos and playlists in the highest quality available. It works with YouTube and every other site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (Vimeo, TikTok, X, SoundCloud, Twitch, Reddit and well over a thousand more). It comes with a small GUI and a command-line tool, and uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org) under the hood.
@@ -47,8 +47,8 @@ Keep `yt-dlp` up to date (`brew upgrade yt-dlp`). YouTube changes often and old 
 Build the app from source (needs a [Rust toolchain](https://rustup.rs)):
 
 ```bash
-git clone https://github.com/samuelkolozsvari/YT-downloader.git
-cd YT-downloader
+git clone https://github.com/samuelkolozsvari/Siphon.git
+cd Siphon
 ./bundle.sh --install     # builds "Siphon.app" and copies it to /Applications
 ```
 

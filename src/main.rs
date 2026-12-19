@@ -1,7 +1,7 @@
+use siphon::{args_for, ytdlp, Format};
 use std::process::exit;
-use ytdl::{args_for, ytdlp, Format};
 
-const USAGE: &str = "usage: ytdl [-f mkv|mp4|mp4max|m4a|mp3] [-o DIR] [-c safari|chrome|firefox|brave|edge] <video-or-playlist-url>...";
+const USAGE: &str = "usage: siphon [-f mkv|mp4|mp4max|m4a|mp3] [-o DIR] [-c safari|chrome|firefox|brave|edge] <video-or-playlist-url>...";
 
 fn die() -> ! {
     eprintln!("{USAGE}");
@@ -13,7 +13,7 @@ fn main() {
         Format::Mkv,
         None,
         format!(
-            "{}/Movies/ytdl",
+            "{}/Movies/Siphon",
             std::env::var("HOME").unwrap_or(".".into())
         ),
         vec![],

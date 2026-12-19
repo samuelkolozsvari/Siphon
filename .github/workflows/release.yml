@@ -13,8 +13,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: ./bundle.sh
       - name: Zip app
-        run: ditto -c -k --keepParent "target/YT Downloader.app" YT-Downloader-macos-arm64.zip
+        run: ditto -c -k --keepParent "target/Siphon.app" Siphon-macos-arm64.zip
       - uses: softprops/action-gh-release@v2
         with:
-          files: YT-Downloader-macos-arm64.zip
+          files: Siphon-macos-arm64.zip
           generate_release_notes: true

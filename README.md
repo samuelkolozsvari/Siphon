@@ -1,13 +1,16 @@
-# YT Downloader
+# Siphon
 
 [![CI](https://github.com/samuelkolozsvari/YT-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/samuelkolozsvari/YT-downloader/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A native macOS app, written in Rust, for downloading videos and playlists in the highest quality available. It works with YouTube and every other site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (Vimeo, TikTok, X, SoundCloud, Twitch, Reddit and well over a thousand more). It comes with a small GUI and a command-line tool, and uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org) under the hood.
+Siphon is a native macOS app, written in Rust, for downloading videos and playlists in the highest quality available. It works with YouTube and every other site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (Vimeo, TikTok, X, SoundCloud, Twitch, Reddit and well over a thousand more). It comes with a small GUI and a command-line tool, and uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org) under the hood.
 
 <p align="center">
-  <img src="docs/gui-main.png" width="420" alt="YT Downloader main window">
-  <img src="docs/gui-formats.png" width="420" alt="Choosing an output format">
+  <img src="docs/gui-main.png" width="360" alt="Siphon main window (dark)">
+  <img src="docs/gui-downloading.png" width="360" alt="Siphon downloading">
+</p>
+<p align="center">
+  <img src="docs/gui-light.png" width="360" alt="Siphon main window (light)">
 </p>
 
 ## Features
@@ -46,27 +49,27 @@ Build the app from source (needs a [Rust toolchain](https://rustup.rs)):
 ```bash
 git clone https://github.com/samuelkolozsvari/YT-downloader.git
 cd YT-downloader
-./bundle.sh --install     # builds "YT Downloader.app" and copies it to /Applications
+./bundle.sh --install     # builds "Siphon.app" and copies it to /Applications
 ```
 
-Without `--install` the app is left in `target/YT Downloader.app`.
+Without `--install` the app is left in `target/Siphon.app`.
 
 The app is only ad-hoc signed. If macOS blocks the first launch, right-click the app, choose **Open**, and confirm.
 
 ## Command line
 
 ```bash
-cargo run --release --bin ytdl -- -f mp4 -o ~/Movies/ytdl "https://vimeo.com/..." "https://www.youtube.com/watch?v=..."
+cargo run --release --bin siphon -- -f mp4 -o ~/Movies/Siphon "https://vimeo.com/..." "https://www.youtube.com/watch?v=..."
 ```
 
 ```
-usage: ytdl [-f mkv|mp4|mp4max|m4a|mp3] [-o DIR] [-c safari|chrome|firefox|brave|edge] <url>...
+usage: siphon [-f mkv|mp4|mp4max|m4a|mp3] [-o DIR] [-c safari|chrome|firefox|brave|edge] <url>...
 ```
 
 `tomp4` converts files you already have (`.mkv`, `.webm`, `.mov`, `.avi`, `.m4v`, searched recursively) to `.mp4`. It copies h264/aac streams and re-encodes anything else:
 
 ```bash
-cargo run --release --bin tomp4 -- ~/Movies/ytdl
+cargo run --release --bin tomp4 -- ~/Movies/Siphon
 ```
 
 ## Troubleshooting
@@ -79,16 +82,23 @@ cargo run --release --bin tomp4 -- ~/Movies/ytdl
 
 ```
 src/lib.rs            format choices and yt-dlp argument building (shared, unit-tested)
-src/main.rs           ytdl command-line tool
-src/bin/ytdl-gui.rs   the GUI (egui / eframe)
+src/main.rs           siphon command-line tool
+src/bin/siphon-gui/   the GUI (egui / eframe); shots.rs renders the README screenshots
 src/bin/tomp4.rs      batch converter to MP4
 bundle.sh             builds the macOS .app bundle
+assets/               app icon (make-icon.py regenerates it)
 ```
 
 ## Development
 
 ```bash
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+```
+
+Regenerate the README screenshots (renders the app's own pixels at 2x, no window chrome):
+
+```bash
+SIPHON_SHOT_DIR=docs cargo run --release --features screenshots --bin siphon-gui
 ```
 
 CI runs the same checks and builds the app bundle on every push. Pushing a tag like `v0.1.0` publishes a zipped Apple-silicon build as a GitHub release.

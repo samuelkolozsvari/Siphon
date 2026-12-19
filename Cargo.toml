@@ -1,8 +1,8 @@
 [package]
-name = "ytdl"
+name = "siphon"
 version = "0.1.0"
 edition = "2021"
-description = "Download YouTube videos and playlists in full quality on macOS (GUI + CLI, wraps yt-dlp)"
+description = "Siphon: download videos and playlists from YouTube and 1000+ sites in full quality on macOS (GUI + CLI, wraps yt-dlp)"
 license = "MIT"
 repository = "https://github.com/samuelkolozsvari/YT-downloader"
 readme = "README.md"
@@ -10,3 +10,13 @@ readme = "README.md"
 [dependencies]
 eframe = "0.38.1"
 rfd = "0.18.0"
+
+[features]
+# dev-only: renders the README screenshots (see src/bin/siphon-gui/shots.rs)
+screenshots = ["dep:image"]
+
+[dependencies.image]
+version = "0.25"
+default-features = false
+features = ["png"]
+optional = true

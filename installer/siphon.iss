@@ -1,7 +1,7 @@
 ; Inno Setup script. Built in CI (.github/workflows/release.yml); untested on real Windows machines.
 #define AppName "Siphon"
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.1"
 #endif
 
 [Setup]

@@ -1,4 +1,4 @@
-# Siphon: video downloader for macOS and Windows
+# Siphon - Video downloader
 
 [![CI](https://github.com/samuelkolozsvari/Siphon/actions/workflows/ci.yml/badge.svg)](https://github.com/samuelkolozsvari/Siphon/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

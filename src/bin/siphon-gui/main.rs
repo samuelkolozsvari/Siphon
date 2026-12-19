@@ -611,6 +611,7 @@ const FONT_MONO: &str = "";
 const FONT_SERIF: &str = "";
 
 pub(crate) const APP_NAME: &str = "Siphon";
+const WINDOW_TITLE: &str = "Siphon - Video downloader";
 
 fn native_options() -> eframe::NativeOptions {
     eframe::NativeOptions {
@@ -655,7 +656,7 @@ fn main() -> eframe::Result {
         return shots::run(dir.into());
     }
     eframe::run_native(
-        APP_NAME,
+        WINDOW_TITLE,
         native_options(),
         Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx)))),
     )

@@ -2,7 +2,7 @@
 name = "siphon"
 version = "0.1.0"
 edition = "2021"
-description = "Siphon: download videos and playlists from YouTube and 1000+ sites in full quality on macOS (GUI + CLI, wraps yt-dlp)"
+description = "Siphon - Video downloader: download videos and playlists from YouTube and 1000+ sites in full quality on macOS (GUI + CLI, wraps yt-dlp)"
 license = "MIT"
 repository = "https://github.com/samuelkolozsvari/Siphon"
 readme = "README.md"

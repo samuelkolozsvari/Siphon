@@ -615,6 +615,11 @@ pub(crate) const APP_NAME: &str = "Siphon";
 fn native_options() -> eframe::NativeOptions {
     eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            // without this eframe shows its own default icon in the Dock/taskbar at runtime
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon.png"))
+                    .expect("valid icon png"),
+            )
             .with_inner_size([620.0, 560.0])
             .with_min_inner_size([480.0, 400.0]),
         ..Default::default()

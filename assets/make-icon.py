@@ -41,6 +41,6 @@ with tempfile.TemporaryDirectory() as t:
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Siphon.icns")
     subprocess.run(["iconutil", "-c", "icns", iconset, "-o", out], check=True)
     here = os.path.dirname(out)
-    big.resize((512, 512), Image.LANCZOS).save(os.path.join(here, "icon-preview.png"))
+    big.resize((512, 512), Image.LANCZOS).save(os.path.join(here, "icon.png"))
     big.resize((256, 256), Image.LANCZOS).save(os.path.join(here, "Siphon.ico"), sizes=[(s, s) for s in (16, 32, 48, 64, 128, 256)])
 print("wrote assets/Siphon.icns and Siphon.ico")

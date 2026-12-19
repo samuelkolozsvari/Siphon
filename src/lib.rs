@@ -90,7 +90,57 @@ pub fn ytdlp() -> Command {
 /// Browsers yt-dlp can read cookies from; needed when a site (e.g. YouTube) answers "Sign in to confirm you're not a bot".
 pub const BROWSERS: [&str; 5] = ["safari", "chrome", "firefox", "brave", "edge"];
 
-pub fn args_for(url: &str, dir: &str, fmt: Format, cookies: Option<&str>) -> Vec<String> {
+/// "90", "1:30" or "1:02:03" -> seconds.
+fn parse_time(t: &str) -> Option<u64> {
+    let mut total = 0u64;
+    let parts: Vec<&str> = t.split(':').collect();
+    if parts.len() > 3 {
+        return None;
+    }
+    for p in parts {
+        total = total.checked_mul(60)?.checked_add(p.parse::<u64>().ok()?)?;
+    }
+    Some(total)
+}
+
+/// Turns the Start/End fields (either may be empty) into a yt-dlp `--download-sections` value.
+/// None = whole video. Cuts land on keyframes, so edges can be off by a second or two.
+pub fn section(start: &str, end: &str) -> Result<Option<String>, String> {
+    let (start, end) = (start.trim(), end.trim());
+    if start.is_empty() && end.is_empty() {
+        return Ok(None);
+    }
+    let s = if start.is_empty() {
+        Some(0)
+    } else {
+        parse_time(start)
+    };
+    let e = if end.is_empty() {
+        Some(u64::MAX)
+    } else {
+        parse_time(end)
+    };
+    let (Some(s), Some(e)) = (s, e) else {
+        return Err("Use times like 90, 1:30 or 1:02:03.".into());
+    };
+    if s >= e {
+        return Err("End must be after Start.".into());
+    }
+    let end = if e == u64::MAX {
+        "inf".into()
+    } else {
+        e.to_string()
+    };
+    Ok(Some(format!("*{s}-{end}")))
+}
+
+pub fn args_for(
+    url: &str,
+    dir: &str,
+    fmt: Format,
+    cookies: Option<&str>,
+    section: Option<&str>,
+) -> Vec<String> {
     // yt-dlp supports ~1800 sites. A YouTube watch link that also carries list= means "just this video";
     // everywhere else we let yt-dlp expand playlists/channels/albums, and the template adds a folder ("." = none) and index prefix only for those.
     let single =
@@ -101,6 +151,9 @@ pub fn args_for(url: &str, dir: &str, fmt: Format, cookies: Option<&str>) -> Vec
         "--embed-thumbnail",
         "--ignore-errors",
         "--no-overwrites",
+        // download 8 DASH/HLS fragments at once; the biggest free speedup, no effect on single-file streams
+        "-N",
+        "8",
     ];
     a.push(if !single {
         "--yes-playlist"
@@ -113,7 +166,7 @@ pub fn args_for(url: &str, dir: &str, fmt: Format, cookies: Option<&str>) -> Vec
         // merge to mkv first (any codec fits), then yt-dlp's ffmpeg step converts to mp4
         Format::Mp4Max => vec![
             "-f", "bv*+ba/b", "--merge-output-format", "mkv", "--recode-video", "mp4",
-            "--postprocessor-args", "VideoConvertor:-c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -c:a aac -b:a 256k",
+            "--postprocessor-args", "VideoConvertor:-c:v libx264 -crf 14 -preset veryfast -pix_fmt yuv420p -c:a aac -b:a 256k",
         ],
         Format::M4a => vec!["-f", "ba[ext=m4a]/ba/b", "-x", "--audio-format", "m4a", "--audio-quality", "0"],
         Format::Mp3 => vec!["-f", "ba/b", "-x", "--audio-format", "mp3", "--audio-quality", "0"],
@@ -121,6 +174,9 @@ pub fn args_for(url: &str, dir: &str, fmt: Format, cookies: Option<&str>) -> Vec
     let mut a: Vec<String> = a.into_iter().map(String::from).collect();
     if let Some(b) = cookies {
         a.extend(["--cookies-from-browser".into(), b.into()]);
+    }
+    if let Some(s) = section {
+        a.extend(["--download-sections".into(), s.into()]);
     }
     a.extend(["-o".into(), tmpl, url.into()]);
     a
@@ -131,7 +187,8 @@ mod tests {
     use super::*;
     #[test]
     fn playlist_detection() {
-        let t = |u| args_for(u, "d", Format::Mkv, None).contains(&"--yes-playlist".to_string());
+        let t =
+            |u| args_for(u, "d", Format::Mkv, None, None).contains(&"--yes-playlist".to_string());
         assert!(t("https://www.youtube.com/playlist?list=PLx"));
         assert!(t("https://vimeo.com/showcase/123"));
         assert!(!t("https://www.youtube.com/watch?v=abc&list=PLx"));
@@ -139,11 +196,25 @@ mod tests {
     }
     #[test]
     fn formats() {
-        assert!(args_for("u", "d", Format::Mp4, None).contains(&"mp4".to_string()));
-        assert!(args_for("u", "d", Format::Mp3, None).contains(&"mp3".to_string()));
-        assert!(args_for("u", "d", Format::Mkv, Some("safari"))
+        assert!(args_for("u", "d", Format::Mp4, None, None).contains(&"mp4".to_string()));
+        assert!(args_for("u", "d", Format::Mp3, None, None).contains(&"mp3".to_string()));
+        assert!(args_for("u", "d", Format::Mkv, Some("safari"), None)
             .windows(2)
             .any(|w| w == ["--cookies-from-browser", "safari"]));
         assert_eq!(Format::parse("mp4max"), Some(Format::Mp4Max));
+    }
+    #[test]
+    fn sections() {
+        assert_eq!(section("", " "), Ok(None));
+        assert_eq!(section("", "1:30"), Ok(Some("*0-90".into())));
+        assert_eq!(section("1:02:03", ""), Ok(Some("*3723-inf".into())));
+        assert_eq!(section("10", "20"), Ok(Some("*10-20".into())));
+        assert!(section("20", "10").is_err());
+        assert!(section("5", "5").is_err());
+        assert!(section("abc", "").is_err());
+        assert!(section("1:2:3:4", "").is_err());
+        assert!(args_for("u", "d", Format::Mkv, None, Some("*0-90"))
+            .windows(2)
+            .any(|w| w == ["--download-sections", "*0-90"]));
     }
 }

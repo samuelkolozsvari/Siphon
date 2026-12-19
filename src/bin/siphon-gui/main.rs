@@ -2,7 +2,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use eframe::egui;
-use siphon::{args_for, ytdlp, Format, BROWSERS};
+use siphon::{args_for, section, ytdlp, Format, BROWSERS};
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -20,6 +20,8 @@ struct App {
     urls: String,
     fmt: Format,
     cookies: Option<&'static str>,
+    start: String,
+    end: String,
     dir: String,
     rx: Option<mpsc::Receiver<Msg>>,
     child: Shared,
@@ -49,6 +51,7 @@ fn worker(
     dir: String,
     fmt: Format,
     cookies: Option<&'static str>,
+    section: Option<String>,
     tx: mpsc::Sender<Msg>,
     child: Shared,
     cancel: Arc<AtomicBool>,
@@ -60,7 +63,7 @@ fn worker(
         }
         let spawned = ytdlp()
             .arg("--newline")
-            .args(args_for(&url, &dir, fmt, cookies))
+            .args(args_for(&url, &dir, fmt, cookies, section.as_deref()))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn();
@@ -111,6 +114,13 @@ impl App {
             self.status = "Paste at least one link.".into();
             return;
         }
+        let sect = match section(&self.start, &self.end) {
+            Ok(s) => s,
+            Err(e) => {
+                self.status = e;
+                return;
+            }
+        };
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
         self.cancel.store(false, Relaxed);
@@ -126,7 +136,7 @@ impl App {
             self.cancel.clone(),
             ctx.clone(),
         );
-        thread::spawn(move || worker(urls, dir, fmt, cookies, tx, child, cancel, ctx));
+        thread::spawn(move || worker(urls, dir, fmt, cookies, sect, tx, child, cancel, ctx));
     }
 
     fn stop(&mut self) {
@@ -478,6 +488,26 @@ impl eframe::App for App {
                             );
                         });
                         ui.end_row();
+                        lab(ui, "Clip");
+                        ui.horizontal(|ui| {
+                            for (field, hint) in [(&mut self.start, "Start"), (&mut self.end, "End")] {
+                                ui.add(
+                                    egui::TextEdit::singleline(field)
+                                        .hint_text(hint)
+                                        .desired_width(70.0)
+                                        .margin(egui::Margin::symmetric(8, 6)),
+                                );
+                            }
+                            ui.label(
+                                egui::RichText::new("Optional, e.g. 1:30")
+                                    .small()
+                                    .color(p.dim),
+                            )
+                            .on_hover_text(
+                                "Download only part of each video. Leave both empty for the whole thing. Cuts land on keyframes, so edges can be off by a second or two.",
+                            );
+                        });
+                        ui.end_row();
                         lab(ui, "Save to");
                         ui.horizontal(|ui| {
                             let w = (ui.available_width() - 100.0).max(120.0);
@@ -634,6 +664,8 @@ impl App {
             urls: String::new(),
             fmt: Format::Mkv,
             cookies: None,
+            start: String::new(),
+            end: String::new(),
             failed: false,
             dir: siphon::default_dir(),
             rx: None,

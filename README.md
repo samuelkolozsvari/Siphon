@@ -3,7 +3,7 @@
 [![CI](https://github.com/samuelkolozsvari/YT-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/samuelkolozsvari/YT-downloader/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A native macOS app, written in Rust, for downloading YouTube videos and playlists in the highest quality available. It comes with a small GUI and a command-line tool, and uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org) under the hood.
+A native macOS app, written in Rust, for downloading videos and playlists in the highest quality available. It works with YouTube and every other site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (Vimeo, TikTok, X, SoundCloud, Twitch, Reddit and well over a thousand more). It comes with a small GUI and a command-line tool, and uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org) under the hood.
 
 <p align="center">
   <img src="docs/gui-main.png" width="420" alt="YT Downloader main window">
@@ -12,7 +12,7 @@ A native macOS app, written in Rust, for downloading YouTube videos and playlist
 
 ## Features
 
-- Videos **and playlists** (each playlist gets its own folder with numbered files)
+- Videos **and playlists, channels and albums** from YouTube and 1000+ other sites (a playlist gets its own folder with numbered files)
 - Best available video and audio streams, merged without re-encoding
 - Pick the output format up front, so nothing needs converting afterwards
 - Embeds metadata, thumbnail and chapters
@@ -56,7 +56,7 @@ The app is only ad-hoc signed. If macOS blocks the first launch, right-click the
 ## Command line
 
 ```bash
-cargo run --release --bin ytdl -- -f mp4 -o ~/Movies/ytdl "https://www.youtube.com/watch?v=..."
+cargo run --release --bin ytdl -- -f mp4 -o ~/Movies/ytdl "https://vimeo.com/..." "https://www.youtube.com/watch?v=..."
 ```
 
 ```
@@ -71,7 +71,7 @@ cargo run --release --bin tomp4 -- ~/Movies/ytdl
 
 ## Troubleshooting
 
-**"Sign in to confirm you're not a bot"** — YouTube sometimes blocks anonymous downloads. Choose your browser in the **Cookies** menu (or pass `-c safari` on the command line) so yt-dlp can reuse your logged-in session. Reading Safari's cookies may require granting your terminal or the app Full Disk Access.
+**"Sign in to confirm you're not a bot"** (or a login/age-gate error) — YouTube and some other sites block anonymous downloads. Choose your browser in the **Cookies** menu (or pass `-c safari` on the command line) so yt-dlp can reuse your logged-in session. Reading Safari's cookies may require granting your terminal or the app Full Disk Access.
 
 **"cannot run yt-dlp"** — install the tools with `brew install yt-dlp ffmpeg`. The app looks in `/opt/homebrew/bin` and `/usr/local/bin`.
 
@@ -95,7 +95,7 @@ CI runs the same checks and builds the app bundle on every push. Pushing a tag l
 
 ## Legal
 
-Download only content you have the right to save. Downloading from YouTube may violate its Terms of Service; you are responsible for how you use this tool. This project is not affiliated with YouTube or Google.
+Download only content you have the right to save. Downloading may violate a site's Terms of Service; you are responsible for how you use this tool. This project is not affiliated with YouTube, Google or any other site.
 
 ## License
 

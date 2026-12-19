@@ -57,23 +57,22 @@ pub fn ytdlp() -> Command {
     c
 }
 
-/// Browsers yt-dlp can read cookies from; needed when YouTube answers "Sign in to confirm you're not a bot".
+/// Browsers yt-dlp can read cookies from; needed when a site (e.g. YouTube) answers "Sign in to confirm you're not a bot".
 pub const BROWSERS: [&str; 5] = ["safari", "chrome", "firefox", "brave", "edge"];
 
 pub fn args_for(url: &str, dir: &str, fmt: Format, cookies: Option<&str>) -> Vec<String> {
-    let playlist = url.contains("list=") && !url.contains("v=") || url.contains("/playlist");
-    let tmpl = if playlist {
-        format!("{dir}/%(playlist_title)s/%(playlist_index)03d - %(title)s.%(ext)s")
-    } else {
-        format!("{dir}/%(title)s.%(ext)s")
-    };
+    // yt-dlp supports ~1800 sites. A YouTube watch link that also carries list= means "just this video";
+    // everywhere else we let yt-dlp expand playlists/channels/albums, and the template adds a folder ("." = none) and index prefix only for those.
+    let single =
+        (url.contains("youtube.com/watch") && url.contains("v=")) || url.contains("youtu.be/");
+    let tmpl = format!("{dir}/%(playlist_title|.)s/%(playlist_index&{{}} - |)s%(title)s.%(ext)s");
     let mut a: Vec<&str> = vec![
         "--embed-metadata",
         "--embed-thumbnail",
         "--ignore-errors",
         "--no-overwrites",
     ];
-    a.push(if playlist {
+    a.push(if !single {
         "--yes-playlist"
     } else {
         "--no-playlist"
@@ -104,6 +103,7 @@ mod tests {
     fn playlist_detection() {
         let t = |u| args_for(u, "d", Format::Mkv, None).contains(&"--yes-playlist".to_string());
         assert!(t("https://www.youtube.com/playlist?list=PLx"));
+        assert!(t("https://vimeo.com/showcase/123"));
         assert!(!t("https://www.youtube.com/watch?v=abc&list=PLx"));
         assert!(!t("https://youtu.be/abc"));
     }

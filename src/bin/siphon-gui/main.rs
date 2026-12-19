@@ -292,7 +292,7 @@ fn theme(ctx: &egui::Context) {
             v.selection.bg_fill = p.accent.gamma_multiply(0.35);
             v.selection.stroke = egui::Stroke::new(1.0, p.accent);
             v.hyperlink_color = p.accent;
-            v.window_corner_radius = 4.into();
+            v.window_corner_radius = 14.into();
             let w = &mut v.widgets;
             w.noninteractive.bg_stroke = egui::Stroke::new(1.0, p.line);
             w.noninteractive.fg_stroke.color = p.ink;
@@ -314,7 +314,7 @@ fn theme(ctx: &egui::Context) {
                 &mut w.active,
                 &mut w.open,
             ] {
-                x.corner_radius = 3.into();
+                x.corner_radius = 10.into();
             }
         });
     }
@@ -527,7 +527,7 @@ impl eframe::App for App {
             let log_box = egui::Frame::new()
                 .fill(p.field)
                 .stroke(egui::Stroke::new(1.0, p.line))
-                .corner_radius(3)
+                .corner_radius(14)
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()
                         .stick_to_bottom(true)
@@ -569,7 +569,7 @@ impl eframe::App for App {
                         });
                 });
             // soft fade so a line cut by the scroll edge reads as scrolled, not clipped
-            let r = log_box.response.rect.shrink(1.0);
+            let r = log_box.response.rect.shrink2(egui::vec2(14.0, 1.0)); // clear of the rounded corners
             let (top, bot) = (r.top(), r.top() + 22.0);
             let mut mesh = egui::Mesh::default();
             let clear = p.field.gamma_multiply(0.0);

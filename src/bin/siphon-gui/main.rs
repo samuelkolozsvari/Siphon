@@ -326,29 +326,39 @@ fn draw_logo(ui: &mut egui::Ui, size: f32) {
     let p = pal(ui.visuals().dark_mode);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
     let painter = ui.painter_at(rect);
-    let at = |x: f32, y: f32| rect.min + egui::vec2(x, y) * size;
-    // a siphon: a U-tube drawn in ink, with the drop it delivers in the accent colour
-    let (cx, cy, r) = (0.5, 0.5, 0.21);
-    let mut tube = vec![at(cx - r, 0.12), at(cx - r, cy)];
-    for i in 0..=16 {
-        let a = std::f32::consts::PI * (1.0 - i as f32 / 16.0);
-        tube.push(at(cx + r * a.cos(), cy + r * a.sin()));
-    }
-    tube.push(at(cx + r, 0.6));
-    let w = size * 0.1;
-    painter.add(egui::Shape::line(tube, egui::Stroke::new(w, p.ink)));
-    for end in [at(cx - r, 0.12), at(cx + r, 0.6)] {
-        painter.circle_filled(end, w / 2.0, p.ink);
-    }
-    painter.add(egui::Shape::convex_polygon(
-        vec![
-            at(cx + r - 0.12, 0.72),
-            at(cx + r + 0.12, 0.72),
-            at(cx + r, 0.92),
+    // one S-shaped stroke (a siphon hose) ending in a drop; coordinates are on a 96-unit grid
+    let at = |x: f32, y: f32| rect.min + egui::vec2(x, y) / 96.0 * size;
+    let w = size * 9.0 / 96.0;
+    let stroke = egui::Stroke::new(w, p.ink);
+    for pts in [
+        [
+            at(64.0, 28.0),
+            at(60.0, 16.0),
+            at(32.0, 18.0),
+            at(32.0, 34.0),
         ],
-        p.accent,
-        egui::Stroke::NONE,
-    ));
+        [
+            at(32.0, 34.0),
+            at(32.0, 50.0),
+            at(64.0, 46.0),
+            at(64.0, 62.0),
+        ],
+        [
+            at(64.0, 62.0),
+            at(64.0, 78.0),
+            at(36.0, 78.0),
+            at(32.0, 66.0),
+        ],
+    ] {
+        painter.add(egui::epaint::CubicBezierShape::from_points_stroke(
+            pts,
+            false,
+            egui::Color32::TRANSPARENT,
+            stroke,
+        ));
+    }
+    painter.circle_filled(at(64.0, 28.0), w / 2.0, p.ink);
+    painter.circle_filled(at(32.0, 68.0), size * 6.0 / 96.0, p.accent);
 }
 
 /// The memorable element: a tape-counter ruler. One tick per 2% of progress, every fifth taller.

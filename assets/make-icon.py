@@ -5,20 +5,29 @@ from PIL import Image, ImageDraw
 S = 1024 * 4  # supersample
 PLUM, INK, TEAL = (37, 30, 33), (234, 223, 214), (63, 193, 176)
 
+def bez(p0, p1, p2, p3, n=400):
+    out = []
+    for i in range(n + 1):
+        t = i / n; u = 1 - t
+        out.append(tuple(u**3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t**3 * d for a, b, c, d in zip(p0, p1, p2, p3)))
+    return out
+
 def master():
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     m = int(S * 0.098)  # macOS icon grid margin
-    d.rounded_rectangle([m, m, S - m, S - m], radius=int((S - 2 * m) * 0.225), fill=PLUM)
+    d.rounded_rectangle([m, m, S - m, S - m], radius=int((S - 2 * m) * 0.225), fill=TEAL)
     k = (S - 2 * m) / 96 * 0.9
     ox = oy = S / 2 - 48 * k
     P = lambda x, y: (ox + x * k, oy + y * k)
+    # the "S": one stroke, drawn in 96-unit logo space (same path as draw_logo in the GUI)
+    path = bez((64, 28), (60, 16), (32, 18), (32, 34)) + bez((32, 34), (32, 50), (64, 46), (64, 62)) + bez((64, 62), (64, 78), (36, 78), (32, 66))
+    pts = [P(x, y) for x, y in path]
     w = 9.5 * k
-    pts = [P(28, 22), P(28, 50)] + [P(48 - 20 * math.cos(math.pi * i / 40), 50 + 20 * math.sin(math.pi * i / 40)) for i in range(41)] + [P(68, 58)]
-    d.line(pts, fill=INK, width=int(w), joint="curve")
-    for x, y in (P(28, 22), P(68, 58)):
-        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=INK)
-    d.polygon([P(56, 68), P(80, 68), P(68, 88)], fill=TEAL)
+    for x, y in pts:  # stamping discs gives a clean round-capped stroke (no joint artifacts)
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=PLUM)
+    x, y = P(32, 68)
+    d.ellipse([x - 6.5 * k, y - 6.5 * k, x + 6.5 * k, y + 6.5 * k], fill=INK)
     return im
 
 with tempfile.TemporaryDirectory() as t:

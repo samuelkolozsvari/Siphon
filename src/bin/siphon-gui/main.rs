@@ -1,3 +1,6 @@
+// no console window behind the GUI on Windows release builds
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use eframe::egui;
 use siphon::{args_for, ytdlp, Format, BROWSERS};
 use std::io::{BufRead, BufReader, Read};
@@ -244,17 +247,9 @@ fn fonts(ctx: &egui::Context) {
             }
         }
     };
-    load(
-        "sf",
-        "/System/Library/Fonts/SFNS.ttf",
-        &[egui::FontFamily::Proportional],
-    );
-    load(
-        "sfmono",
-        "/System/Library/Fonts/SFNSMono.ttf",
-        &[egui::FontFamily::Monospace],
-    );
-    load("ny", "/System/Library/Fonts/NewYork.ttf", &[serif()]);
+    load("sf", FONT_BODY, &[egui::FontFamily::Proportional]);
+    load("sfmono", FONT_MONO, &[egui::FontFamily::Monospace]);
+    load("ny", FONT_SERIF, &[serif()]);
     // the serif family falls back to the proportional chain for missing glyphs
     let fallback = defs.families[&egui::FontFamily::Proportional].clone();
     let s = defs.families.entry(serif()).or_default();
@@ -512,7 +507,8 @@ impl eframe::App for App {
                     .add(egui::Button::new("Open folder").min_size(egui::vec2(110.0, 36.0)))
                     .clicked()
                 {
-                    let _ = std::process::Command::new("open").arg(&self.dir).spawn();
+                    let opener = if cfg!(windows) { "explorer" } else { "open" };
+                    let _ = std::process::Command::new(opener).arg(&self.dir).spawn();
                 }
             });
             let col = if self.failed && idle { p.danger } else { p.accent };
@@ -594,6 +590,26 @@ impl eframe::App for App {
     }
 }
 
+// system fonts per OS; a missing file just falls back to egui's built-in fonts
+#[cfg(target_os = "macos")]
+const FONT_BODY: &str = "/System/Library/Fonts/SFNS.ttf";
+#[cfg(target_os = "macos")]
+const FONT_MONO: &str = "/System/Library/Fonts/SFNSMono.ttf";
+#[cfg(target_os = "macos")]
+const FONT_SERIF: &str = "/System/Library/Fonts/NewYork.ttf";
+#[cfg(windows)]
+const FONT_BODY: &str = "C:/Windows/Fonts/segoeui.ttf";
+#[cfg(windows)]
+const FONT_MONO: &str = "C:/Windows/Fonts/consola.ttf";
+#[cfg(windows)]
+const FONT_SERIF: &str = "C:/Windows/Fonts/georgia.ttf";
+#[cfg(not(any(target_os = "macos", windows)))]
+const FONT_BODY: &str = "";
+#[cfg(not(any(target_os = "macos", windows)))]
+const FONT_MONO: &str = "";
+#[cfg(not(any(target_os = "macos", windows)))]
+const FONT_SERIF: &str = "";
+
 pub(crate) const APP_NAME: &str = "Siphon";
 
 fn native_options() -> eframe::NativeOptions {
@@ -613,10 +629,7 @@ impl App {
             fmt: Format::Mkv,
             cookies: None,
             failed: false,
-            dir: format!(
-                "{}/Movies/Siphon",
-                std::env::var("HOME").unwrap_or_default()
-            ),
+            dir: siphon::default_dir(),
             rx: None,
             child: Default::default(),
             cancel: Default::default(),

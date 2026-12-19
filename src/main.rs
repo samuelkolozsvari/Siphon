@@ -9,15 +9,8 @@ fn die() -> ! {
 }
 
 fn main() {
-    let (mut fmt, mut cookies, mut dir, mut urls) = (
-        Format::Mkv,
-        None,
-        format!(
-            "{}/Movies/Siphon",
-            std::env::var("HOME").unwrap_or(".".into())
-        ),
-        vec![],
-    );
+    let (mut fmt, mut cookies, mut dir, mut urls) =
+        (Format::Mkv, None, siphon::default_dir(), vec![]);
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {

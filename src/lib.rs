@@ -40,21 +40,51 @@ impl Format {
     }
 }
 
-/// yt-dlp command with Homebrew dirs on PATH (apps launched from Finder don't inherit the shell PATH).
+/// Home directory (`HOME` on macOS/Linux, `USERPROFILE` on Windows).
+pub fn home() -> String {
+    std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_else(|_| ".".into())
+}
+
+/// Default download folder: ~/Movies/Siphon on macOS, ~/Videos/Siphon elsewhere.
+pub fn default_dir() -> String {
+    let sub = if cfg!(target_os = "macos") {
+        "Movies"
+    } else {
+        "Videos"
+    };
+    format!("{}/{sub}/Siphon", home())
+}
+
+/// yt-dlp command. macOS: Homebrew dirs go on PATH (apps launched from Finder don't inherit the
+/// shell PATH). Windows: no console window flashes up behind the GUI. Needs yt-dlp and ffmpeg installed.
 pub fn ytdlp() -> Command {
-    let exe = ["/opt/homebrew/bin/yt-dlp", "/usr/local/bin/yt-dlp"]
-        .into_iter()
-        .find(|p| std::path::Path::new(p).exists())
-        .unwrap_or("yt-dlp");
-    let mut c = Command::new(exe);
-    c.env(
-        "PATH",
-        format!(
-            "/opt/homebrew/bin:/usr/local/bin:{}",
-            std::env::var("PATH").unwrap_or_default()
-        ),
-    );
-    c
+    #[cfg(target_os = "macos")]
+    {
+        let exe = ["/opt/homebrew/bin/yt-dlp", "/usr/local/bin/yt-dlp"]
+            .into_iter()
+            .find(|p| std::path::Path::new(p).exists())
+            .unwrap_or("yt-dlp");
+        let mut c = Command::new(exe);
+        c.env(
+            "PATH",
+            format!(
+                "/opt/homebrew/bin:/usr/local/bin:{}",
+                std::env::var("PATH").unwrap_or_default()
+            ),
+        );
+        c
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut c = Command::new("yt-dlp");
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        c
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    Command::new("yt-dlp")
 }
 
 /// Browsers yt-dlp can read cookies from; needed when a site (e.g. YouTube) answers "Sign in to confirm you're not a bot".

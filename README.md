@@ -3,7 +3,7 @@
 [![CI](https://github.com/samuelkolozsvari/Siphon/actions/workflows/ci.yml/badge.svg)](https://github.com/samuelkolozsvari/Siphon/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Siphon is a native macOS app, written in Rust, for downloading videos and playlists in the highest quality available. It works with YouTube and every other site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (Vimeo, TikTok, X, SoundCloud, Twitch, Reddit and well over a thousand more). It comes with a small GUI and a command-line tool, and uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org) under the hood.
+Siphon is a native desktop app for macOS (and, untested, Windows), written in Rust, for downloading videos and playlists in the highest quality available. It works with YouTube and every other site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (Vimeo, TikTok, X, SoundCloud, Twitch, Reddit and well over a thousand more). It comes with a small GUI and a command-line tool, and uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org) under the hood.
 
 <p align="center">
   <img src="docs/gui-main.png" width="360" alt="Siphon main window (dark)">
@@ -31,30 +31,38 @@ Siphon is a native macOS app, written in Rust, for downloading videos and playli
 | **MP4 max** | Best quality, re-encoded to h264 (CRF 16) + aac 256k. Slow, and re-encodes even sources that were already h264. |
 | **M4A** / **MP3** | Audio only. |
 
-## Requirements
+## Install
 
-- macOS 11 or newer
-- [Homebrew](https://brew.sh), then:
+Download the installer for your system from the [latest release](https://github.com/samuelkolozsvari/Siphon/releases/latest).
+
+**macOS (Apple silicon, macOS 11+)**: open `Siphon-<version>-macos-arm64.dmg` and drag Siphon to Applications. The app is only ad-hoc signed, so macOS may block the first launch: right-click the app, choose **Open**, and confirm. Siphon needs `yt-dlp` and `ffmpeg`:
 
 ```bash
 brew install yt-dlp ffmpeg
 ```
 
-Keep `yt-dlp` up to date (`brew upgrade yt-dlp`). YouTube changes often and old versions break.
+**Windows 10/11 (x64, untested)**: run `Siphon-<version>-windows-x64-setup.exe`. Leave "Install yt-dlp and ffmpeg with winget" ticked, or install them yourself:
 
-## Install
+```powershell
+winget install yt-dlp.yt-dlp Gyan.FFmpeg
+```
 
-Build the app from source (needs a [Rust toolchain](https://rustup.rs)):
+Windows SmartScreen will warn about an unsigned app ("More info", then "Run anyway"). The Windows build is produced by CI and has never been run on a real Windows machine, so expect rough edges; issues are welcome.
+
+Keep `yt-dlp` up to date (`brew upgrade yt-dlp` / `winget upgrade yt-dlp.yt-dlp`). YouTube changes often and old versions break.
+
+### Build from source
+
+Needs a [Rust toolchain](https://rustup.rs).
 
 ```bash
 git clone https://github.com/samuelkolozsvari/Siphon.git
 cd Siphon
-./bundle.sh --install     # builds "Siphon.app" and copies it to /Applications
+./bundle.sh --install     # macOS: builds "Siphon.app" and copies it to /Applications
+cargo build --release     # any OS: binaries in target/release (siphon, siphon-gui)
 ```
 
-Without `--install` the app is left in `target/Siphon.app`.
-
-The app is only ad-hoc signed. If macOS blocks the first launch, right-click the app, choose **Open**, and confirm.
+Without `--install` the macOS app is left in `target/Siphon.app`. The Windows installer script is in `installer/siphon.iss` ([Inno Setup](https://jrsoftware.org/isinfo.php)).
 
 ## Command line
 
@@ -76,7 +84,7 @@ cargo run --release --bin tomp4 -- ~/Movies/Siphon
 
 **"Sign in to confirm you're not a bot"** (or a login/age-gate error) — YouTube and some other sites block anonymous downloads. Choose your browser in the **Cookies** menu (or pass `-c safari` on the command line) so yt-dlp can reuse your logged-in session. Reading Safari's cookies may require granting your terminal or the app Full Disk Access.
 
-**"cannot run yt-dlp"** — install the tools with `brew install yt-dlp ffmpeg`. The app looks in `/opt/homebrew/bin` and `/usr/local/bin`.
+**"cannot run yt-dlp"** — install the tools with `brew install yt-dlp ffmpeg`. On macOS the app looks in `/opt/homebrew/bin` and `/usr/local/bin`; on Windows `yt-dlp` must be on `PATH` (restart Siphon after installing).
 
 ## Project layout
 
@@ -86,6 +94,7 @@ src/main.rs           siphon command-line tool
 src/bin/siphon-gui/   the GUI (egui / eframe); shots.rs renders the README screenshots
 src/bin/tomp4.rs      batch converter to MP4
 bundle.sh             builds the macOS .app bundle
+installer/            Windows installer script (Inno Setup)
 assets/               app icon (make-icon.py regenerates it)
 ```
 
@@ -101,7 +110,7 @@ Regenerate the README screenshots (renders the app's own pixels at 2x, no window
 SIPHON_SHOT_DIR=docs cargo run --release --features screenshots --bin siphon-gui
 ```
 
-CI runs the same checks and builds the app bundle on every push. Pushing a tag like `v0.1.0` publishes a zipped Apple-silicon build as a GitHub release.
+CI runs the same checks and builds the app bundle on every push (plus a non-blocking Windows check). Pushing a tag like `v0.1.0` builds a macOS `.dmg` and a Windows setup `.exe` and attaches both to a GitHub release.
 
 ## Legal
 

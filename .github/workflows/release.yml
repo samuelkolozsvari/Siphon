@@ -5,16 +5,52 @@ on:
 permissions:
   contents: write
 jobs:
-  app:
+  macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: ./bundle.sh
-      - name: Zip app
-        run: ditto -c -k --keepParent "target/Siphon.app" Siphon-macos-arm64.zip
+      - name: Build disk image
+        run: |
+          mkdir dmg
+          cp -R target/Siphon.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Siphon -srcfolder dmg -ov -format UDZO "Siphon-${GITHUB_REF_NAME#v}-macos-arm64.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: "*.dmg"
+  windows:
+    # untested on real Windows machines
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --bin siphon-gui --bin siphon
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $v = "${{ github.ref_name }}".TrimStart("v")
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" installer\siphon.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.exe
+  publish:
+    needs: [macos, windows]
+    # still publish the macOS image if the (untested) Windows job fails
+    if: ${{ always() && needs.macos.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          files: Siphon-macos-arm64.zip
+          files: dist/*
           generate_release_notes: true

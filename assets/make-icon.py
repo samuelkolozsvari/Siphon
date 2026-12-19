@@ -1,4 +1,4 @@
-"""Renders assets/Siphon.icns (needs Pillow and macOS iconutil): python3 assets/make-icon.py"""
+"""Renders assets/Siphon.icns and Siphon.ico (needs Pillow and macOS iconutil): python3 assets/make-icon.py"""
 import math, os, subprocess, tempfile
 from PIL import Image, ImageDraw
 
@@ -40,5 +40,7 @@ with tempfile.TemporaryDirectory() as t:
             big.resize((px, px), Image.LANCZOS).save(os.path.join(iconset, f"icon_{base}x{base}{'@2x' if scale == 2 else ''}.png"))
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Siphon.icns")
     subprocess.run(["iconutil", "-c", "icns", iconset, "-o", out], check=True)
-    big.resize((512, 512), Image.LANCZOS).save(os.path.join(os.path.dirname(out), "icon-preview.png"))
-print("wrote assets/Siphon.icns")
+    here = os.path.dirname(out)
+    big.resize((512, 512), Image.LANCZOS).save(os.path.join(here, "icon-preview.png"))
+    big.resize((256, 256), Image.LANCZOS).save(os.path.join(here, "Siphon.ico"), sizes=[(s, s) for s in (16, 32, 48, 64, 128, 256)])
+print("wrote assets/Siphon.icns and Siphon.ico")

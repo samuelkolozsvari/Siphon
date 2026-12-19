@@ -1,0 +1,20 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: ./bundle.sh
+      - name: Zip app
+        run: ditto -c -k --keepParent "target/YT Downloader.app" YT-Downloader-macos-arm64.zip
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: YT-Downloader-macos-arm64.zip
+          generate_release_notes: true

@@ -63,6 +63,95 @@ pub fn ytdlp() -> Command {
     tool("yt-dlp")
 }
 
+/// Where Siphon keeps yt-dlp/ffmpeg it downloaded itself (Windows).
+#[cfg(windows)]
+pub fn tools_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default()).join("Siphon\\bin")
+}
+
+/// Folders where yt-dlp/ffmpeg may live on Windows even when the running app's PATH is stale
+/// (a just-installed winget package, per-user or all-users, or one Siphon downloaded itself).
+#[cfg(windows)]
+fn tool_dirs() -> Vec<std::path::PathBuf> {
+    use std::path::PathBuf;
+    let mut v = vec![tools_dir()];
+    for (var, rest) in [
+        ("LOCALAPPDATA", "Microsoft\\WinGet\\Links"),
+        ("ProgramFiles", "WinGet\\Links"),
+    ] {
+        if let Ok(base) = std::env::var(var) {
+            v.push(PathBuf::from(base).join(rest));
+        }
+    }
+    v
+}
+
+/// Full path of `name.exe` in those folders or on PATH.
+#[cfg(windows)]
+fn find_tool(name: &str) -> Option<std::path::PathBuf> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    tool_dirs()
+        .into_iter()
+        .chain(std::env::split_paths(&path))
+        .map(|d| d.join(format!("{name}.exe")))
+        .find(|p| p.exists())
+}
+
+/// Windows only: downloads yt-dlp and ffmpeg if they are missing, sending progress lines to `log`.
+/// Returns false if that failed. On other systems it does nothing and returns true.
+pub fn ensure_tools(log: &mut dyn FnMut(&str)) -> bool {
+    #[cfg(windows)]
+    {
+        use std::io::{BufRead, BufReader};
+        use std::os::windows::process::CommandExt;
+        use std::process::Stdio;
+        let have = |n: &str| find_tool(n).is_some();
+        if have("yt-dlp") && have("ffmpeg") {
+            return true;
+        }
+        let script = include_str!("../installer/install-deps.ps1");
+        let child = Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                script,
+            ])
+            .creation_flags(0x0800_0000)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn();
+        let Ok(mut child) = child else {
+            log("Could not run PowerShell to download yt-dlp and ffmpeg.");
+            return false;
+        };
+        let err = child.stderr.take();
+        let out = child.stdout.take().unwrap();
+        let t = std::thread::spawn(move || {
+            err.map(|e| {
+                BufReader::new(e)
+                    .lines()
+                    .map_while(Result::ok)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+        });
+        BufReader::new(out)
+            .lines()
+            .map_while(Result::ok)
+            .for_each(|l| log(&l));
+        let ok = child.wait().is_ok_and(|s| s.success());
+        t.join().unwrap_or_default().iter().for_each(|l| log(l));
+        ok
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = log;
+        true
+    }
+}
+
 /// ffmpeg, found the same way as yt-dlp.
 pub fn ffmpeg() -> Command {
     tool("ffmpeg")
@@ -89,13 +178,15 @@ fn tool(name: &str) -> Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let mut c = Command::new(name);
+        let dirs = tool_dirs();
+        let mut c =
+            Command::new(find_tool(name).map_or_else(|| name.into(), |p| p.into_os_string()));
         c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-                                       // winget links its tools here; the installer's PATH is stale right after install, so look here too
-        if let Ok(local) = std::env::var("LOCALAPPDATA") {
-            let path = std::env::var("PATH").unwrap_or_default();
-            c.env("PATH", format!("{local}\\Microsoft\\WinGet\\Links;{path}"));
-        }
+                                       // yt-dlp also needs to find ffmpeg, so give the child the same search folders
+        let path = std::env::var("PATH").unwrap_or_default();
+        let mut all: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
+        all.push(path);
+        c.env("PATH", all.join(";"));
         c
     }
     #[cfg(not(any(target_os = "macos", windows)))]

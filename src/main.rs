@@ -42,6 +42,12 @@ fn main() {
         exit(2)
     });
 
+    if !siphon::ensure_tools(&mut |l| eprintln!("{l}")) {
+        eprintln!(
+            "could not set up yt-dlp and ffmpeg. install: winget install yt-dlp.yt-dlp Gyan.FFmpeg"
+        );
+        exit(1)
+    }
     for url in &urls {
         match ytdlp()
             .args(args_for(

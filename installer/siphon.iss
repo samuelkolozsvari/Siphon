@@ -1,7 +1,7 @@
 ; Inno Setup script. Built in CI (.github/workflows/release.yml); untested on real Windows machines.
 #define AppName "Siphon"
 #ifndef AppVersion
-  #define AppVersion "0.1.3"
+  #define AppVersion "0.1.4"
 #endif
 
 [Setup]
@@ -25,7 +25,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
-Name: "deps"; Description: "Install yt-dlp and ffmpeg if missing (needed to download; uses winget)"
+Name: "deps"; Description: "Download yt-dlp and ffmpeg now if missing (otherwise Siphon does it on first use)"
 
 [Files]
 Source: "..\target\release\siphon-gui.exe"; DestDir: "{app}"; DestName: "Siphon.exe"; Flags: ignoreversion

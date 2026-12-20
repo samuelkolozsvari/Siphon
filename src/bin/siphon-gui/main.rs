@@ -60,6 +60,16 @@ fn worker(
     ctx: egui::Context,
 ) {
     let started = std::time::SystemTime::now() - Duration::from_secs(2);
+    let mut say = |l: &str| {
+        let _ = tx.send(Msg::Line(l.to_string()));
+        ctx.request_repaint();
+    };
+    if !siphon::ensure_tools(&mut say) {
+        say("Could not set up yt-dlp and ffmpeg. Install them with: winget install yt-dlp.yt-dlp Gyan.FFmpeg");
+        let _ = tx.send(Msg::Done);
+        ctx.request_repaint();
+        return;
+    }
     for url in urls {
         if cancel.load(Relaxed) {
             break;

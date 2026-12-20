@@ -41,7 +41,7 @@ Download the installer for your system from the [latest release](https://github.
 brew install yt-dlp ffmpeg
 ```
 
-**Windows 10/11 (x64, untested)**: run `Siphon-<version>-windows-x64-setup.exe`. Leave "Install yt-dlp and ffmpeg if missing" ticked (it only installs what your PC lacks, via winget), or install them yourself:
+**Windows 10/11 (x64, untested)**: run `Siphon-<version>-windows-x64-setup.exe`. Siphon downloads yt-dlp and ffmpeg by itself the first time you press Download if your PC lacks them (it needs internet; ffmpeg is about 80 MB). You can also install them yourself:
 
 ```powershell
 winget install yt-dlp.yt-dlp Gyan.FFmpeg

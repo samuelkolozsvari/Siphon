@@ -81,6 +81,11 @@ pub fn ytdlp() -> Command {
         use std::os::windows::process::CommandExt;
         let mut c = Command::new("yt-dlp");
         c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+                                       // winget links its tools here; the installer's PATH is stale right after install, so look here too
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            let path = std::env::var("PATH").unwrap_or_default();
+            c.env("PATH", format!("{local}\\Microsoft\\WinGet\\Links;{path}"));
+        }
         c
     }
     #[cfg(not(any(target_os = "macos", windows)))]

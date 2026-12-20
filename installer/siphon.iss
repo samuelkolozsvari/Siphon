@@ -1,7 +1,7 @@
 ; Inno Setup script. Built in CI (.github/workflows/release.yml); untested on real Windows machines.
 #define AppName "Siphon"
 #ifndef AppVersion
-  #define AppVersion "0.1.1"
+  #define AppVersion "0.1.2"
 #endif
 
 [Setup]
@@ -25,11 +25,12 @@ PrivilegesRequiredOverridesAllowed=dialog
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
-Name: "deps"; Description: "Install yt-dlp and ffmpeg with winget (needed to download)"
+Name: "deps"; Description: "Install yt-dlp and ffmpeg if missing (needed to download; uses winget)"
 
 [Files]
 Source: "..\target\release\siphon-gui.exe"; DestDir: "{app}"; DestName: "Siphon.exe"; Flags: ignoreversion
 Source: "..\target\release\siphon.exe"; DestDir: "{app}"; DestName: "siphon-cli.exe"; Flags: ignoreversion
+Source: "install-deps.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
@@ -37,5 +38,5 @@ Name: "{group}\Siphon"; Filename: "{app}\Siphon.exe"
 Name: "{autodesktop}\Siphon"; Filename: "{app}\Siphon.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""winget install --id yt-dlp.yt-dlp -e --accept-package-agreements --accept-source-agreements; winget install --id Gyan.FFmpeg -e --accept-package-agreements --accept-source-agreements"""; StatusMsg: "Installing yt-dlp and ffmpeg..."; Flags: runhidden waituntilterminated; Tasks: deps
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-deps.ps1"""; StatusMsg: "Checking for yt-dlp and ffmpeg..."; Flags: runhidden waituntilterminated; Tasks: deps
 Filename: "{app}\Siphon.exe"; Description: "Launch Siphon"; Flags: nowait postinstall skipifsilent

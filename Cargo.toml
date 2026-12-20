@@ -1,6 +1,6 @@
 [package]
 name = "siphon"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 description = "Siphon - Video downloader: download videos and playlists from YouTube and 1000+ sites in full quality on macOS (GUI + CLI, wraps yt-dlp)"
 license = "MIT"

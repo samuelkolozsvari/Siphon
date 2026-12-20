@@ -60,12 +60,22 @@ pub fn default_dir() -> String {
 /// yt-dlp command. macOS: Homebrew dirs go on PATH (apps launched from Finder don't inherit the
 /// shell PATH). Windows: no console window flashes up behind the GUI. Needs yt-dlp and ffmpeg installed.
 pub fn ytdlp() -> Command {
+    tool("yt-dlp")
+}
+
+/// ffmpeg, found the same way as yt-dlp.
+pub fn ffmpeg() -> Command {
+    tool("ffmpeg")
+}
+
+fn tool(name: &str) -> Command {
     #[cfg(target_os = "macos")]
     {
-        let exe = ["/opt/homebrew/bin/yt-dlp", "/usr/local/bin/yt-dlp"]
+        let exe = ["/opt/homebrew/bin", "/usr/local/bin"]
+            .map(|d| format!("{d}/{name}"))
             .into_iter()
             .find(|p| std::path::Path::new(p).exists())
-            .unwrap_or("yt-dlp");
+            .unwrap_or(name.to_string());
         let mut c = Command::new(exe);
         c.env(
             "PATH",
@@ -79,7 +89,7 @@ pub fn ytdlp() -> Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let mut c = Command::new("yt-dlp");
+        let mut c = Command::new(name);
         c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
                                        // winget links its tools here; the installer's PATH is stale right after install, so look here too
         if let Ok(local) = std::env::var("LOCALAPPDATA") {
@@ -89,7 +99,75 @@ pub fn ytdlp() -> Command {
         c
     }
     #[cfg(not(any(target_os = "macos", windows)))]
-    Command::new("yt-dlp")
+    Command::new(name)
+}
+
+/// After a Stop: yt-dlp leaves unplayable `.part` files. Remux what was downloaded (video + audio)
+/// into `<title> (partial).mkv` and delete the parts. Returns the files made.
+pub fn salvage(dir: &str, since: std::time::SystemTime) -> Vec<std::path::PathBuf> {
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+    let mut dirs = vec![PathBuf::from(dir)];
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        dirs.extend(rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()));
+    }
+    let mut groups: BTreeMap<PathBuf, Vec<PathBuf>> = BTreeMap::new();
+    for d in dirs {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for p in rd.flatten().map(|e| e.path()) {
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            let fresh = p
+                .metadata()
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t >= since);
+            let Some(base) = name.strip_suffix(".part").filter(|_| fresh) else {
+                continue;
+            };
+            // "Title.f401.mp4" -> "Title"; a plain "Title.mp4" is its own group
+            let stem = Path::new(base)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or(base);
+            let stem = match stem.rsplit_once(".f") {
+                Some((t, id))
+                    if !id.is_empty()
+                        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') =>
+                {
+                    t
+                }
+                _ => stem,
+            };
+            groups.entry(d.join(stem)).or_default().push(p);
+        }
+    }
+    let mut made = vec![];
+    for (stem, parts) in groups {
+        let out = PathBuf::from(format!("{} (partial).mkv", stem.display()));
+        let mut c = ffmpeg();
+        c.args(["-hide_banner", "-loglevel", "error", "-y"]);
+        for p in &parts {
+            c.arg("-i").arg(p);
+        }
+        c.args(["-map", "0"]);
+        (1..parts.len()).for_each(|i| {
+            c.args(["-map", &i.to_string()]);
+        });
+        c.args(["-c", "copy"]).arg(&out);
+        // ffmpeg exits non-zero on the cut-off last packet but still writes everything before it
+        let _ = c.status();
+        let ok = out.metadata().is_ok_and(|m| m.len() > 4096);
+        if ok {
+            parts.iter().for_each(|p| {
+                let _ = std::fs::remove_file(p);
+            });
+            made.push(out);
+        } else {
+            let _ = std::fs::remove_file(&out);
+        }
+    }
+    made
 }
 
 /// Browsers yt-dlp can read cookies from; needed when a site (e.g. YouTube) answers "Sign in to confirm you're not a bot".
@@ -139,18 +217,34 @@ pub fn section(start: &str, end: &str) -> Result<Option<String>, String> {
     Ok(Some(format!("*{s}-{end}")))
 }
 
+/// Cleans a user-typed file name (no extension): drops characters that are illegal in file names
+/// and escapes `%` for yt-dlp. None if nothing is left, meaning "use the video title".
+pub fn clean_name(s: &str) -> Option<String> {
+    let s: String = s
+        .chars()
+        .filter(|c| !"/\\:*?\"<>|".contains(*c) && !c.is_control())
+        .collect();
+    let s = s.trim().trim_matches('.').replace('%', "%%");
+    (!s.is_empty()).then_some(s)
+}
+
 pub fn args_for(
     url: &str,
     dir: &str,
     fmt: Format,
     cookies: Option<&str>,
     section: Option<&str>,
+    name: Option<&str>,
 ) -> Vec<String> {
     // yt-dlp supports ~1800 sites. A YouTube watch link that also carries list= means "just this video";
     // everywhere else we let yt-dlp expand playlists/channels/albums, and the template adds a folder ("." = none) and index prefix only for those.
     let single =
         (url.contains("youtube.com/watch") && url.contains("v=")) || url.contains("youtu.be/");
-    let tmpl = format!("{dir}/%(playlist_title|.)s/%(playlist_index&{{}} - |)s%(title)s.%(ext)s");
+    // a custom name replaces the title; in a playlist each item gets " <index>" so files don't collide
+    let tmpl = match name {
+        Some(n) => format!("{dir}/{n}%(playlist_index& {{}}|)s.%(ext)s"),
+        None => format!("{dir}/%(playlist_title|.)s/%(playlist_index&{{}} - |)s%(title)s.%(ext)s"),
+    };
     let mut a: Vec<&str> = vec![
         "--embed-metadata",
         "--embed-thumbnail",
@@ -192,8 +286,9 @@ mod tests {
     use super::*;
     #[test]
     fn playlist_detection() {
-        let t =
-            |u| args_for(u, "d", Format::Mkv, None, None).contains(&"--yes-playlist".to_string());
+        let t = |u| {
+            args_for(u, "d", Format::Mkv, None, None, None).contains(&"--yes-playlist".to_string())
+        };
         assert!(t("https://www.youtube.com/playlist?list=PLx"));
         assert!(t("https://vimeo.com/showcase/123"));
         assert!(!t("https://www.youtube.com/watch?v=abc&list=PLx"));
@@ -201,12 +296,21 @@ mod tests {
     }
     #[test]
     fn formats() {
-        assert!(args_for("u", "d", Format::Mp4, None, None).contains(&"mp4".to_string()));
-        assert!(args_for("u", "d", Format::Mp3, None, None).contains(&"mp3".to_string()));
-        assert!(args_for("u", "d", Format::Mkv, Some("safari"), None)
+        assert!(args_for("u", "d", Format::Mp4, None, None, None).contains(&"mp4".to_string()));
+        assert!(args_for("u", "d", Format::Mp3, None, None, None).contains(&"mp3".to_string()));
+        assert!(args_for("u", "d", Format::Mkv, Some("safari"), None, None)
             .windows(2)
             .any(|w| w == ["--cookies-from-browser", "safari"]));
         assert_eq!(Format::parse("mp4max"), Some(Format::Mp4Max));
+    }
+    #[test]
+    fn names() {
+        assert_eq!(clean_name(" a/b:c? "), Some("abc".into()));
+        assert_eq!(clean_name("100%"), Some("100%%".into()));
+        assert_eq!(clean_name(" .. "), None);
+        assert_eq!(clean_name(""), None);
+        let a = args_for("u", "d", Format::Mkv, None, None, Some("My clip"));
+        assert!(a.contains(&"d/My clip%(playlist_index& {}|)s.%(ext)s".to_string()));
     }
     #[test]
     fn sections() {
@@ -218,7 +322,7 @@ mod tests {
         assert!(section("5", "5").is_err());
         assert!(section("abc", "").is_err());
         assert!(section("1:2:3:4", "").is_err());
-        assert!(args_for("u", "d", Format::Mkv, None, Some("*0-90"))
+        assert!(args_for("u", "d", Format::Mkv, None, Some("*0-90"), None)
             .windows(2)
             .any(|w| w == ["--download-sections", "*0-90"]));
     }

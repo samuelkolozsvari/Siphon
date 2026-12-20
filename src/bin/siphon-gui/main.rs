@@ -2,7 +2,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use eframe::egui;
-use siphon::{args_for, section, ytdlp, Format, BROWSERS};
+use siphon::{args_for, clean_name, section, ytdlp, Format, BROWSERS};
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -22,6 +22,7 @@ struct App {
     cookies: Option<&'static str>,
     start: String,
     end: String,
+    name: String,
     dir: String,
     rx: Option<mpsc::Receiver<Msg>>,
     child: Shared,
@@ -52,18 +53,27 @@ fn worker(
     fmt: Format,
     cookies: Option<&'static str>,
     section: Option<String>,
+    name: Option<String>,
     tx: mpsc::Sender<Msg>,
     child: Shared,
     cancel: Arc<AtomicBool>,
     ctx: egui::Context,
 ) {
+    let started = std::time::SystemTime::now() - Duration::from_secs(2);
     for url in urls {
         if cancel.load(Relaxed) {
             break;
         }
         let spawned = ytdlp()
             .arg("--newline")
-            .args(args_for(&url, &dir, fmt, cookies, section.as_deref()))
+            .args(args_for(
+                &url,
+                &dir,
+                fmt,
+                cookies,
+                section.as_deref(),
+                name.as_deref(),
+            ))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn();
@@ -93,6 +103,19 @@ fn worker(
             let _ = r.join();
         });
     }
+    if cancel.load(Relaxed) {
+        let _ = tx.send(Msg::Line("Stopped. Saving what was downloaded…".into()));
+        let made = siphon::salvage(&dir, started);
+        let msg = if made.is_empty() {
+            "Nothing playable to save yet.".to_string()
+        } else {
+            made.iter()
+                .map(|p| format!("Saved partial: {}", p.display()))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let _ = tx.send(Msg::Line(msg));
+    }
     let _ = tx.send(Msg::Done);
     ctx.request_repaint();
 }
@@ -121,6 +144,11 @@ impl App {
                 return;
             }
         };
+        let name = clean_name(&self.name);
+        if name.is_some() && urls.len() > 1 {
+            self.status = "A custom name works with one link at a time.".into();
+            return;
+        }
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
         self.cancel.store(false, Relaxed);
@@ -136,7 +164,7 @@ impl App {
             self.cancel.clone(),
             ctx.clone(),
         );
-        thread::spawn(move || worker(urls, dir, fmt, cookies, sect, tx, child, cancel, ctx));
+        thread::spawn(move || worker(urls, dir, fmt, cookies, sect, name, tx, child, cancel, ctx));
     }
 
     fn stop(&mut self) {
@@ -159,7 +187,7 @@ impl App {
                         .and_then(|t| t.trim_end_matches('%').parse::<f32>().ok());
                     if let Some(p) = pct {
                         self.pct = p / 100.0;
-                        self.status = l;
+                        self.status = l.trim_start_matches("[download]").trim().to_string();
                     } else {
                         if l.starts_with("ERROR") {
                             self.failed = true;
@@ -488,6 +516,17 @@ impl eframe::App for App {
                             );
                         });
                         ui.end_row();
+                        lab(ui, "Name");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.name)
+                                .hint_text("Optional, default is the video title")
+                                .desired_width(240.0)
+                                .margin(egui::Margin::symmetric(8, 6)),
+                        )
+                        .on_hover_text(
+                            "File name without the extension. Leave empty to use the video's title. For a playlist, each file gets its number added.",
+                        );
+                        ui.end_row();
                         lab(ui, "Clip");
                         ui.horizontal(|ui| {
                             for (field, hint) in [(&mut self.start, "Start"), (&mut self.end, "End")] {
@@ -545,10 +584,17 @@ impl eframe::App for App {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new(format!("{:.0}", self.pct * 100.0))
-                            .font(egui::FontId::new(34.0, serif()))
-                            .color(col),
+                    // fixed-width, right-aligned box so the "%" and the details don't move as digits change
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(58.0, 44.0),
+                        egui::Layout::right_to_left(egui::Align::Center),
+                        |ui| {
+                            ui.label(
+                                egui::RichText::new(format!("{:.0}", self.pct * 100.0))
+                                    .font(egui::FontId::new(34.0, serif()))
+                                    .color(col),
+                            );
+                        },
                     );
                     ui.label(
                         egui::RichText::new("%")
@@ -556,7 +602,7 @@ impl eframe::App for App {
                             .color(p.dim),
                     );
                     ui.add_space(6.0);
-                    ui.add(egui::Label::new(egui::RichText::new(&self.status).small().color(p.dim)).truncate());
+                    ui.add(egui::Label::new(egui::RichText::new(&self.status).small().monospace().color(p.dim)).truncate());
                 });
                 counter(ui, self.pct, col, p);
             });
@@ -666,6 +712,7 @@ impl App {
             cookies: None,
             start: String::new(),
             end: String::new(),
+            name: String::new(),
             failed: false,
             dir: siphon::default_dir(),
             rx: None,

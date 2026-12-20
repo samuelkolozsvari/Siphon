@@ -1,7 +1,7 @@
-use siphon::{args_for, section, ytdlp, Format};
+use siphon::{args_for, clean_name, section, ytdlp, Format};
 use std::process::exit;
 
-const USAGE: &str = "usage: siphon [-f mkv|mp4|mp4max|m4a|mp3] [-o DIR] [-c safari|chrome|firefox|brave|edge] [--start T] [--end T] <video-or-playlist-url>...";
+const USAGE: &str = "usage: siphon [-f mkv|mp4|mp4max|m4a|mp3] [-o DIR] [-c safari|chrome|firefox|brave|edge] [--start T] [--end T] [--name NAME] <video-or-playlist-url>...";
 
 fn die() -> ! {
     eprintln!("{USAGE}");
@@ -11,7 +11,7 @@ fn die() -> ! {
 fn main() {
     let (mut fmt, mut cookies, mut dir, mut urls) =
         (Format::Mkv, None, siphon::default_dir(), vec![]);
-    let (mut start, mut end) = (String::new(), String::new());
+    let (mut start, mut end, mut name) = (String::new(), String::new(), String::new());
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -25,6 +25,7 @@ fn main() {
             "-o" => dir = it.next().unwrap_or_else(|| die()),
             "--start" => start = it.next().unwrap_or_else(|| die()),
             "--end" => end = it.next().unwrap_or_else(|| die()),
+            "--name" => name = it.next().unwrap_or_else(|| die()),
             "-h" | "--help" => {
                 println!("{USAGE}");
                 return;
@@ -35,6 +36,7 @@ fn main() {
     if urls.is_empty() {
         die()
     }
+    let name = clean_name(&name);
     let sect = section(&start, &end).unwrap_or_else(|e| {
         eprintln!("{e}");
         exit(2)
@@ -48,6 +50,7 @@ fn main() {
                 fmt,
                 cookies.as_deref(),
                 sect.as_deref(),
+                name.as_deref(),
             ))
             .status()
         {
